@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sincerely Aditi</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="description" content="A little shelf for the books you have read.">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<meta name="theme-color" content="#fff4f8">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sincerely Aditi">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preload" href="fonts/dmsans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <h1 class="wordmark">Sincerely Aditi</h1>
+  <button class="text-btn" id="open-backup" type="button">Save list</button>
+</header>
+
+<aside class="install" id="install" hidden>
+  <img src="icons/icon-180.png" alt="" width="52" height="52">
+  <p><strong>Add this to your Home Screen first.</strong> Tap •••, Share, View More, then Add to Home Screen. Books you add here in Safari won’t move over.</p>
+</aside>
+
+<nav class="shelves" aria-label="Shelves">
+  <div class="segment">
+    <button type="button" data-shelf="read" aria-pressed="true">Read <span class="n" id="n-read">0</span></button>
+    <button type="button" data-shelf="tbr" aria-pressed="false">To be read <span class="n" id="n-tbr">0</span></button>
+  </div>
+</nav>
+
+<aside class="remind" id="remind" hidden>
+  <div><p id="remind-text"></p><button class="text-btn" id="remind-save" type="button">Save now</button></div>
+</aside>
+
+<main id="shelf"></main>
+
+<div class="add-bar"><button class="btn primary" id="add" type="button">Add a book</button></div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Undo</button></div>
+
+<!-- One book -->
+<dialog class="sheet" id="detail" aria-labelledby="d-title">
+  <div class="sheet-scroll">
+    <div class="d-stage">
+      <button class="icon-btn on-stage" id="d-close" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="d-cover" id="d-cover"></div>
+    </div>
+    <div class="d-body">
+      <h2 id="d-title" tabindex="-1"></h2>
+      <p class="d-author" id="d-author"></p>
+      <div class="hearts" id="d-hearts" role="group" aria-label="Your rating"></div>
+      <p class="d-when" id="d-when"></p>
+      <p class="d-note" id="d-note"></p>
+      <button class="btn primary" id="d-finish" type="button">Mark as read</button>
+      <div class="d-actions">
+        <button class="btn soft" id="d-edit" type="button">Edit</button>
+        <button class="btn quiet" id="d-delete" type="button">Delete</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- Add or edit -->
+<dialog class="sheet" id="editor" aria-labelledby="e-heading">
+  <form id="form" class="sheet-scroll" novalidate>
+    <div class="e-bar">
+      <button class="bar-btn" id="e-cancel" type="button">Cancel</button>
+      <h2 id="e-heading" tabindex="-1" autofocus>Add a book</h2>
+      <button class="bar-btn strong" type="submit">Save</button>
+    </div>
+    <div class="e-body">
+      <div class="photo">
+        <label class="photo-pick">
+          <input type="file" id="f-photo" accept="image/*">
+          <span class="photo-frame" id="photo-frame"></span>
+          <span class="photo-label" id="photo-label">Add a photo</span>
+        </label>
+        <button class="photo-remove" id="photo-remove" type="button" hidden>Remove photo</button>
+      </div>
+
+      <label class="field"><span>Title</span>
+        <input id="f-title" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="200" aria-describedby="title-error"></label>
+      <p class="error" id="title-error" role="alert" hidden>Add a title to save this book.</p>
+
+      <label class="field"><span>Author</span>
+        <input id="f-author" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="200"></label>
+
+      <fieldset class="field"><legend>Shelf</legend>
+        <div class="segment">
+          <button type="button" data-status="read" aria-pressed="true">Read</button>
+          <button type="button" data-status="tbr" aria-pressed="false">To be read</button>
+        </div>
+      </fieldset>
+
+      <div id="read-fields">
+        <label class="field"><span>Finished on</span><input id="f-date" type="date"></label>
+        <fieldset class="field"><legend>Rating</legend><div class="hearts" id="f-hearts" role="group" aria-label="Your rating"></div></fieldset>
+      </div>
+
+      <label class="field"><span>Note</span>
+        <textarea id="f-note" rows="4" maxlength="4000" placeholder="A line you loved, or what you thought of it"></textarea></label>
+    </div>
+  </form>
+</dialog>
+
+<!-- Save and restore -->
+<dialog class="sheet small" id="backup" aria-labelledby="b-title">
+  <div class="sheet-scroll b-body">
+    <h2 id="b-title" tabindex="-1">Save your list</h2>
+    <p>This makes one file with all your books, photos and notes. Choose Save to Files and keep it in iCloud Drive. If the app is ever removed, or you change phones, restore from that file and everything comes back.</p>
+    <p class="b-last" id="b-last"></p>
+    <button class="btn primary" id="b-save" type="button">Save my list</button>
+    <label class="btn soft file-btn">Restore my list<input type="file" id="b-restore" accept=".json,application/json"></label>
+    <button class="btn quiet" id="b-close" type="button">Close</button>
+  </div>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
