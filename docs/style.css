@@ -183,7 +183,8 @@ main { padding: 4px var(--gutter) 0; }
 .sheet[open]::backdrop { background: rgb(61 18 40 / .42); }
 @starting-style { .sheet[open]::backdrop { background: rgb(61 18 40 / 0); } }
 .sheet-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.sheet.small { height: auto; }
+.sheet.small { height: fit-content; }
+.sheet.small .sheet-scroll { height: auto; max-height: calc(100dvh - 14px - env(safe-area-inset-top, 0px)); align-content: start; }
 
 /* One book */
 .d-stage { position: relative; background: var(--petal); padding: 34px 0 30px; display: grid; place-items: center; }
