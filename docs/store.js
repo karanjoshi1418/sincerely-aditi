@@ -1,25 +1,50 @@
 // Saving, loading, backups and spreadsheets. Everything lives in IndexedDB on the device.
 
-const openDb = () => new Promise((ok, no) => {
-  const r = indexedDB.open('sincerely-aditi', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('books', { keyPath: 'id' });
-  r.onsuccess = () => ok(r.result);
-  r.onerror = () => no(r.error);
-});
-let dbp;
-async function tx(mode, run) {
-  const db = await (dbp ??= openDb().then((d) => { d.onclose = () => { dbp = null; }; return d; }, (e) => { dbp = null; throw e; }));
-  return new Promise((ok, no) => {
-    const t = db.transaction('books', mode);
-    const req = run(t.objectStore('books'));
-    t.oncomplete = () => ok(req?.result);
-    t.onerror = t.onabort = () => no(t.error);
+// Opens a database when it is first needed, and again if the phone closes it.
+const connect = (name, setUp) => {
+  let opening;
+  const opened = () => new Promise((ok, no) => {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => setUp(r.result);
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
   });
-}
+  return async (stores, mode, run) => {
+    const d = await (opening ??= opened().then((x) => { x.onclose = () => { opening = null; }; return x; }, (e) => { opening = null; throw e; }));
+    return new Promise((ok, no) => {
+      const t = d.transaction(stores, mode);
+      const req = run(t);
+      t.oncomplete = () => ok(req?.result);
+      t.onerror = t.onabort = () => no(t.error);
+    });
+  };
+};
+
+const tx = connect('sincerely-aditi', (d) => d.createObjectStore('books', { keyPath: 'id' }));
 export const db = {
-  all: () => tx('readonly', (s) => s.getAll()),
-  put: (list) => tx('readwrite', (s) => { list.forEach((b) => s.put(b)); }),
-  del: (ids) => tx('readwrite', (s) => { ids.forEach((id) => s.delete(id)); }),
+  all: () => tx('books', 'readonly', (t) => t.objectStore('books').getAll()),
+  put: (list) => tx('books', 'readwrite', (t) => { list.forEach((b) => t.objectStore('books').put(b)); }),
+  del: (ids) => tx('books', 'readwrite', (t) => { ids.forEach((id) => t.objectStore('books').delete(id)); }),
+};
+
+// Dated copies of the whole list, in a database of their own so they never touch the real one.
+// info: { at, count, mark }, kept apart from the books so that listing copies doesn't load every photo.
+const copyTx = connect('sincerely-aditi-copies', (d) => {
+  d.createObjectStore('info', { keyPath: 'at' });
+  d.createObjectStore('lists', { keyPath: 'at' });
+});
+export const copies = {
+  list: async () => (await copyTx('info', 'readonly', (t) => t.objectStore('info').getAll())).reverse(),
+  read: (at) => copyTx('lists', 'readonly', (t) => t.objectStore('lists').get(at)),
+  // The new copy and the removal of the oldest happen together, or not at all.
+  add: (info, data, keep) => copyTx(['info', 'lists'], 'readwrite', (t) => {
+    const [a, b] = [t.objectStore('info'), t.objectStore('lists')];
+    a.put(info);
+    b.put({ at: info.at, ...data });
+    const keys = a.getAllKeys();
+    keys.onsuccess = () => keys.result.slice(0, -keep).forEach((at) => { a.delete(at); b.delete(at); });
+  }),
+  clear: () => copyTx(['info', 'lists'], 'readwrite', (t) => { t.objectStore('info').clear(); t.objectStore('lists').clear(); }),
 };
 
 /* ---------- settings ---------- */

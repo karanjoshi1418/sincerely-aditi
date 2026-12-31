@@ -1,12 +1,13 @@
 // Sincerely Aditi: a shelf for books. Everything is kept on the device.
 import {
-  db, settings, SHELVES, FORMATS, newId, iso, today, clean, sameBook,
+  db, copies, settings, SHELVES, FORMATS, newId, iso, today, clean, sameBook,
   backupFile, csvFile, readList, readPhoto, findOnline, coverUrl, fetchCover,
 } from './store.js';
 
 const APP_URL = new URL('./', location).href;
 const DAY = 864e5;
 const TRASH_DAYS = 30;
+const KEEP_COPIES = 5;
 const GENRES = ['Romance', 'Fantasy', 'Thriller', 'Mystery', 'Literary', 'Sci-fi', 'Historical', 'Young adult', 'Memoir', 'Self-help', 'Poetry', 'Classic'];
 
 /* ---------- small helpers ---------- */
@@ -880,18 +881,31 @@ const unsaved = () => live().filter((b) => b.updated > lastSaved()).length;
 
 function drawReminder() {
   const n = unsaved();
-  const due = n >= 3 || (n > 0 && lastSaved() > 0 && Date.now() - lastSaved() > 30 * DAY);
+  const due = n >= 3 || (n > 0 && lastSaved() > 0 && Date.now() - lastSaved() > 2 * DAY);
   $('remind').hidden = !due || !!picked || !!query;
   $('remind-text').textContent = `${plural(n)} not in a saved file yet`;
 }
-function openSettings() {
+async function openSettings() {
+  await drawSettings();
+  open('settings');
+}
+async function drawSettings() {
+  const made = await copies.list().catch(() => []);
   const t = lastSaved();
   const books = live();
   const gone = all.length - books.length;
-  $('b-last').textContent = t ? `Last saved ${niceDate(iso(new Date(t)))}` : '';
+  $('b-last').textContent = t ? `Last saved to a file ${when(t)}` : '';
   $('b-last').hidden = !t;
   $('b-save').hidden = !books.length;
+  drawChips($('b-auto'), [[1, 'Every day'], [2, 'Every 2 days'], [0, 'Off']], (v) => v === autoDays(), async (v) => {
+    settings.set('auto-days', v);
+    await autoCopy();
+    drawSettings();
+  });
+  $('b-auto-last').textContent = made.length ? `Last copy ${when(made[0].at)}, ${plural(made[0].count)}` : '';
+  $('b-auto-last').hidden = !made.length;
   $('b-more').replaceChildren(...[
+    made.length && [`Automatic copies (${made.length})`, openCopies],
     books.length && ['Export a spreadsheet', async () => { if (await giveFile(csvFile(books)) === 'downloaded') toast('Spreadsheet saved'); }],
     books.length && ['Send my list as text', shareList],
     ['Share this app with a friend', () => open('pass')],
@@ -899,18 +913,18 @@ function openSettings() {
     gone && [`Recently deleted (${gone})`, openTrash],
     books.length && ['Delete all books', deleteAll, true],
   ].filter(Boolean).map(([label, run, danger]) => button(danger ? 'danger' : '', label, run)));
-  open('settings');
 }
 $('open-settings').onclick = openSettings;
-$('remind-save').onclick = openSettings;
-$('b-save').onclick = async () => {
+async function saveFile() {
   const at = Date.now();
   if (await giveFile(backupFile(live(), goals())) === 'cancelled') return;
   settings.set('last-saved', at);
-  shut('settings');
+  if ($('settings').open) shut('settings');
   drawReminder();
   toast('List saved');
-};
+}
+$('remind-save').onclick = saveFile;
+$('b-save').onclick = saveFile;
 function deleteAll() {
   const ids = live().map((b) => b.id);
   if (!confirm(`Delete all ${plural(ids.length)}? They stay in Recently deleted for ${TRASH_DAYS} days.`)) return;
@@ -926,21 +940,75 @@ $('b-restore').onchange = async (e) => {
   try { read = readList(await file.text()); } catch { /* handled below */ }
   if (!read?.books.length) { toast('That file isn’t a book list this app can read'); return; }
   const wasEmpty = !live().length;
+  if (await bringIn(read, 'file') && wasEmpty && read.exact) { settings.set('last-saved', Date.now()); drawReminder(); }
+};
+// Adds a saved list to the shelves. Returns false if the phone couldn't store it.
+async function bringIn(read, from) {
+  const wasEmpty = !live().length;
   // An older copy never replaces a newer edit made here, and imported books are not added twice.
   const bring = read.books.filter((b) => {
     if (!read.exact) return !live().some((x) => sameBook(x, b));
     const here = find(b.id);
-    return !here || here.deleted || here.updated <= b.updated;
+    return !here || here.deleted || here.updated < b.updated;
   });
   try {
     await db.put(bring);
     all = (await db.all()).map(clean).filter(Boolean);
-  } catch { failed(); return; }
+  } catch { failed(); return false; }
   settings.set('goals', { ...read.goals, ...goals() });
-  if (wasEmpty && read.exact) settings.set('last-saved', Date.now());
   if (wasEmpty && bring.length && !bring.some((b) => b.status === shelf)) shelf = bring[0].status;
   render();
-  toast(bring.length ? `${plural(bring.length)} added to your shelves` : 'Everything in that file is already here');
+  toast(bring.length ? `${plural(bring.length)} added to your shelves` : `Everything in that ${from} is already here`);
+  return true;
+}
+
+/* ---------- automatic copies ---------- */
+// A web app can't put a file in iCloud Drive without a tap, so these stay in the app's own storage.
+const autoDays = () => settings.get('auto-days', 1);
+const daysAgo = (t) => Math.round((asDate(today()) - asDate(iso(new Date(t)))) / DAY);
+const when = (t) => ['today', 'yesterday'][daysAgo(t)] ?? niceDate(iso(new Date(t)));
+let copying = false;
+async function autoCopy() {
+  const books = live();
+  if (!autoDays() || !books.length || copying) return;
+  copying = true;
+  try {
+    const [last] = await copies.list();
+    const mark = JSON.stringify([books.length, books.reduce((n, b) => n + b.updated, 0), goals()]);
+    if (last && (last.mark === mark || Math.abs(daysAgo(last.at)) < autoDays())) return;
+    // Copies must never crowd out the books themselves.
+    const room = await navigator.storage?.estimate?.().catch(() => null);
+    const tight = room?.quota && room.usage > room.quota / 2;
+    await copies.add({ at: Date.now(), count: books.length, mark }, { books, goals: goals() }, tight ? 1 : KEEP_COPIES);
+  } catch { /* the earlier copies are untouched, and the next opening tries again */ } finally { copying = false; }
+}
+async function openCopies() {
+  const made = await copies.list().catch(() => []);
+  $('c-list').replaceChildren(...made.map((c) => {
+    const li = el('li');
+    const row = el('div', 'row');
+    const t = el('span', 'words');
+    const day = when(c.at);
+    t.append(el('span', 'book-title', day[0].toUpperCase() + day.slice(1)), el('span', 'book-author', plural(c.count)));
+    const back = button('text-btn', 'Bring back', async () => {
+      const data = await copies.read(c.at).catch(() => null);
+      if (!data) { toast('That copy couldn’t be opened'); return; }
+      shut('copies');
+      shut('settings');
+      await bringIn({ books: data.books.map(clean).filter(Boolean), goals: data.goals, exact: true }, 'copy');
+    });
+    back.setAttribute('aria-label', `Bring back the copy from ${day}`);
+    row.append(t, back);
+    li.append(row);
+    return li;
+  }));
+  open('copies');
+}
+$('c-clear').onclick = async () => {
+  if (!confirm('Delete every automatic copy? The books on your shelves stay.')) return;
+  try { await copies.clear(); } catch { failed(); return; }
+  shut('copies');
+  drawSettings();
 };
 
 /* ---------- recently deleted ---------- */
@@ -1024,3 +1092,6 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('A new version is ready', () => location.reload(), 'Update'); });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+// iPhones keep the app asleep in the background for days, so check on waking as well as on opening.
+setTimeout(autoCopy, 1500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { autoCopy(); drawReminder(); } });

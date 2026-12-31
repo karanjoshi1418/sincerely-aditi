@@ -1,6 +1,6 @@
 // Keeps a complete copy of one version on the phone, so the app opens instantly and works offline.
 // Raise VERSION with every release: the new copy is fetched whole, then replaces the old one.
-const VERSION = 2;
+const VERSION = 3;
 const NAME = 'sincerely-aditi';
 const CACHE = `${NAME}-v${VERSION}`;
 const HOME = new URL('./', location).href;
