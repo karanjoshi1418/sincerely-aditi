@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="description" content="A little shelf for the books you have read.">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://openlibrary.org https://covers.openlibrary.org https://archive.org https://*.archive.org; img-src 'self' data: blob: https://covers.openlibrary.org https://archive.org https://*.archive.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
 <meta name="theme-color" content="#fff4f8">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
@@ -22,53 +22,94 @@
 </head>
 <body>
 
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-10"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.5L12 3.6l4 3.9M6.5 11H5v9.5h14V11h-1.5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.2h3.1l1.5-2.4h6.8l1.5 2.4H20a1.2 1.2 0 0 1 1.2 1.2v8.4A1.2 1.2 0 0 1 20 19H4a1.2 1.2 0 0 1-1.2-1.2V9.4A1.2 1.2 0 0 1 4 8.2z"/><circle cx="12" cy="13.2" r="3.3"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 20.6C7.2 17.2 2.6 13.6 2.6 8.9 2.6 6 4.8 3.8 7.5 3.8c1.8 0 3.5 1 4.5 2.6 1-1.6 2.7-2.6 4.5-2.6 2.7 0 4.9 2.2 4.9 5.1 0 4.7-4.6 8.3-9.4 11.7z"/></symbol>
+</svg>
+
 <header class="top">
   <h1 class="wordmark">Sincerely Aditi</h1>
-  <button class="text-btn" id="open-backup" type="button">Save list</button>
+  <div class="top-actions">
+    <button class="icon-btn" id="open-stats" type="button" aria-label="Your reading year"><svg><use href="#i-stats"/></svg></button>
+    <button class="icon-btn" id="open-settings" type="button" aria-label="Save, restore and more"><svg><use href="#i-dots"/></svg></button>
+  </div>
 </header>
 
-<aside class="install" id="install" hidden>
-  <img src="icons/icon-180.png" alt="" width="52" height="52">
-  <p><strong>Add this to your Home Screen first.</strong> Tap •••, Share, View More, then Add to Home Screen. Books you add here in Safari won’t move over.</p>
-</aside>
+<button class="install-bar" id="install-bar" type="button" hidden>
+  <img src="icons/icon-180.png" alt="" width="44" height="44">
+  <span><strong id="install-title">Add this to your Home Screen first</strong><span id="install-sub">Books you add in Safari won’t move over. See how.</span></span>
+  <svg><use href="#i-right"/></svg>
+</button>
 
-<nav class="shelves" aria-label="Shelves">
-  <div class="segment">
-    <button type="button" data-shelf="read" aria-pressed="true">Read <span class="n" id="n-read">0</span></button>
-    <button type="button" data-shelf="tbr" aria-pressed="false">To be read <span class="n" id="n-tbr">0</span></button>
-  </div>
+<div class="tools" id="tools" hidden>
+  <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search your books" aria-label="Search your books" autocomplete="off" enterkeyhint="search"></label>
+  <button class="icon-btn" id="open-options" type="button" aria-label="Sort, filter and select"><svg><use href="#i-sliders"/></svg></button>
+</div>
+
+<nav class="shelves" id="shelves" aria-label="Shelves">
+  <div class="segment" id="shelf-tabs"></div>
 </nav>
 
 <aside class="remind" id="remind" hidden>
   <div><p id="remind-text"></p><button class="text-btn" id="remind-save" type="button">Save now</button></div>
 </aside>
 
+<div class="chips active-filters" id="active-filters" hidden></div>
+
 <main id="shelf"></main>
 
-<div class="add-bar"><button class="btn primary" id="add" type="button">Add a book</button></div>
-
-<div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Undo</button></div>
+<div class="add-bar" id="add-bar"><button class="btn primary" id="add" type="button">Add a book</button></div>
+<div class="pick-bar" id="pick-bar" hidden>
+  <p id="pick-count" role="status"></p>
+  <button class="text-btn" id="pick-all" type="button">All</button>
+  <button class="text-btn" id="pick-move" type="button">Move</button>
+  <button class="text-btn" id="pick-delete" type="button">Delete</button>
+  <button class="icon-btn" id="pick-done" type="button" aria-label="Stop selecting"><svg><use href="#i-x"/></svg></button>
+</div>
 
 <!-- One book -->
 <dialog class="sheet" id="detail" aria-labelledby="d-title">
   <div class="sheet-scroll">
     <div class="d-stage">
-      <button class="icon-btn on-stage" id="d-close" type="button" aria-label="Close">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
+      <div class="d-tools">
+        <button class="icon-btn" id="d-fav" type="button" aria-label="Favourite"><svg><use href="#i-star"/></svg></button>
+        <button class="icon-btn" id="d-share" type="button" aria-label="Share this book"><svg><use href="#i-share"/></svg></button>
+        <button class="icon-btn" id="d-close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+      </div>
       <div class="d-cover" id="d-cover"></div>
     </div>
     <div class="d-body">
       <h2 id="d-title" tabindex="-1"></h2>
       <p class="d-author" id="d-author"></p>
       <div class="hearts" id="d-hearts" role="group" aria-label="Your rating"></div>
-      <p class="d-when" id="d-when"></p>
-      <p class="d-note" id="d-note"></p>
-      <button class="btn primary" id="d-finish" type="button">Mark as read</button>
+      <div class="progress-box" id="d-progress">
+        <div class="bar"><i id="d-bar"></i></div>
+        <label class="page-now">On page <input id="d-page" type="number" inputmode="numeric" min="0" aria-describedby="d-of"> <span id="d-of"></span></label>
+      </div>
+      <button class="btn primary" id="d-next" type="button"></button>
       <div class="d-actions">
         <button class="btn soft" id="d-edit" type="button">Edit</button>
-        <button class="btn quiet" id="d-delete" type="button">Delete</button>
+        <button class="btn soft" id="d-move" type="button">Move</button>
+        <button class="btn soft danger" id="d-delete" type="button">Delete</button>
       </div>
+      <p class="d-note" id="d-note"></p>
+      <dl class="facts" id="d-facts"></dl>
+      <div class="strip" id="d-photos"></div>
+      <section class="quotes">
+        <div class="row-head"><h3>Quotes</h3><button class="text-btn" id="d-add-quote" type="button">Add a quote</button></div>
+        <ul id="d-quotes"></ul>
+      </section>
     </div>
   </div>
 </dialog>
@@ -91,42 +132,150 @@
         <button class="photo-remove" id="photo-remove" type="button" hidden>Remove photo</button>
       </div>
 
-      <label class="field"><span>Title</span>
-        <input id="f-title" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="200" aria-describedby="title-error"></label>
-      <p class="error" id="title-error" role="alert" hidden>Add a title to save this book.</p>
+      <div class="field">
+        <div class="field-top"><label for="f-title">Title</label><button class="text-btn" id="f-find" type="button">Find it online</button></div>
+        <input id="f-title" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="200" aria-describedby="title-error">
+        <p class="error" id="title-error" role="alert" hidden>Add a title to save this book.</p>
+      </div>
 
       <label class="field"><span>Author</span>
-        <input id="f-author" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="200"></label>
+        <input id="f-author" type="text" list="authors" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="200"></label>
+      <datalist id="authors"></datalist>
 
-      <fieldset class="field"><legend>Shelf</legend>
-        <div class="segment">
-          <button type="button" data-status="read" aria-pressed="true">Read</button>
-          <button type="button" data-status="tbr" aria-pressed="false">To be read</button>
-        </div>
-      </fieldset>
+      <fieldset class="field"><legend>Shelf</legend><div class="segment" id="f-status"></div></fieldset>
 
-      <div id="read-fields">
-        <label class="field"><span>Finished on</span><input id="f-date" type="date"></label>
-        <fieldset class="field"><legend>Rating</legend><div class="hearts" id="f-hearts" role="group" aria-label="Your rating"></div></fieldset>
+      <div class="two" id="date-fields">
+        <label class="field" id="field-started"><span>Started on</span><input id="f-started" type="date"></label>
+        <label class="field" id="field-finished"><span>Finished on</span><input id="f-finished" type="date"></label>
+      </div>
+      <p class="error" id="date-error" role="alert" hidden>The finish date is before the start date.</p>
+      <fieldset class="field" id="field-rating"><legend>Rating</legend><div class="hearts" id="f-hearts" role="group" aria-label="Your rating"></div></fieldset>
+
+      <div class="two">
+        <label class="field"><span>Pages</span><input id="f-pages" type="number" inputmode="numeric" min="0" max="99999"></label>
+        <label class="field" id="field-page"><span>On page</span><input id="f-page" type="number" inputmode="numeric" min="0" max="99999"></label>
       </div>
 
       <label class="field"><span>Note</span>
-        <textarea id="f-note" rows="4" maxlength="4000" placeholder="A line you loved, or what you thought of it"></textarea></label>
+        <textarea id="f-note" rows="4" maxlength="8000" placeholder="What you thought of it"></textarea></label>
+
+      <details id="f-more">
+        <summary>More details</summary>
+        <fieldset class="field"><legend>Genre</legend><div class="chips" id="f-genres"></div>
+          <div class="with-btn"><input id="f-genre" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" maxlength="40" placeholder="Your own genre" aria-label="Your own genre"><button class="btn soft" id="f-genre-add" type="button">Add</button></div></fieldset>
+        <fieldset class="field"><legend>Format</legend><div class="chips" id="f-format"></div></fieldset>
+        <label class="field"><span>Lent to</span><input id="f-lent" type="text" autocomplete="off" autocapitalize="words" maxlength="80" placeholder="Who has your copy"></label>
+        <fieldset class="field"><legend>More photos</legend><div class="strip" id="f-photos"></div></fieldset>
+      </details>
+
+      <button class="btn soft danger" id="f-delete" type="button">Delete this book</button>
     </div>
   </form>
 </dialog>
 
-<!-- Save and restore -->
-<dialog class="sheet small" id="backup" aria-labelledby="b-title">
-  <div class="sheet-scroll b-body">
-    <h2 id="b-title" tabindex="-1">Save your list</h2>
-    <p>This makes one file with all your books, photos and notes. Choose Save to Files and keep it in iCloud Drive. If the app is ever removed, or you change phones, restore from that file and everything comes back.</p>
-    <p class="b-last" id="b-last"></p>
-    <button class="btn primary" id="b-save" type="button">Save my list</button>
-    <label class="btn soft file-btn">Restore my list<input type="file" id="b-restore" accept=".json,application/json"></label>
-    <button class="btn quiet" id="b-close" type="button">Close</button>
+<!-- Search the web for a book -->
+<dialog class="sheet" id="finder" aria-labelledby="fi-title">
+  <div class="sheet-scroll pad">
+    <div class="row-head"><h2 id="fi-title" tabindex="-1">Find it online</h2><button class="icon-btn" data-close type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <form class="with-btn" id="fi-form"><input id="fi-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Title, author or ISBN" aria-label="Title, author or ISBN"><button class="btn primary" type="submit">Search</button></form>
+    <p class="hint" id="fi-status" role="status"></p>
+    <ul class="rows" id="fi-results"></ul>
   </div>
 </dialog>
+
+<!-- Quote -->
+<dialog class="sheet small" id="quote" aria-labelledby="q-title">
+  <form class="sheet-scroll pad" id="q-form" novalidate>
+    <h2 id="q-title">Add a quote</h2>
+    <label class="field"><span>Quote</span><textarea id="q-text" rows="5" maxlength="4000"></textarea></label>
+    <label class="field"><span>Page</span><input id="q-page" type="number" inputmode="numeric" min="0" max="99999"></label>
+    <button class="btn primary" type="submit">Save quote</button>
+    <button class="btn soft danger" id="q-delete" type="button">Delete quote</button>
+    <button class="btn quiet" data-close type="button">Cancel</button>
+  </form>
+</dialog>
+
+<!-- Sort, filter, view -->
+<dialog class="sheet small" id="options" aria-labelledby="o-title">
+  <div class="sheet-scroll pad">
+    <div class="row-head"><h2 id="o-title" tabindex="-1">Sort and filter</h2><button class="icon-btn" data-close type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <h3>Sort by</h3><div class="chips" id="o-sort"></div>
+    <h3>Show only</h3><div class="chips" id="o-only"></div>
+    <div id="o-genre-box"><h3>Genre</h3><div class="chips" id="o-genre"></div></div>
+    <h3>Layout</h3><div class="chips" id="o-view"></div>
+    <button class="btn soft" id="o-select" type="button">Select several books</button>
+  </div>
+</dialog>
+
+<!-- Reading year -->
+<dialog class="sheet" id="stats" aria-labelledby="s-title">
+  <div class="sheet-scroll pad">
+    <div class="year-pick">
+      <button class="icon-btn" id="s-prev" type="button" aria-label="Year before"><svg><use href="#i-left"/></svg></button>
+      <h2 id="s-title" tabindex="-1"></h2>
+      <button class="icon-btn" id="s-next" type="button" aria-label="Year after"><svg><use href="#i-right"/></svg></button>
+      <button class="icon-btn end" data-close type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <p class="big"><b id="s-count"></b> <span id="s-unit"></span></p>
+    <div class="bar tall"><i id="s-bar"></i></div>
+    <div class="goal"><p id="s-goal-text"></p>
+      <div class="stepper"><button class="icon-btn" id="s-less" type="button" aria-label="Lower the goal"><svg><path d="M5 12h14" transform="scale(1)"/></svg></button><output id="s-goal"></output><button class="icon-btn" id="s-more" type="button" aria-label="Raise the goal"><svg><use href="#i-plus"/></svg></button></div></div>
+    <h3 id="s-month">Books each month</h3>
+    <div class="months" id="s-months"></div>
+    <dl class="facts" id="s-facts"></dl>
+    <button class="btn primary" id="s-share" type="button">Share my year</button>
+  </div>
+</dialog>
+
+<!-- Save, restore and more -->
+<dialog class="sheet small" id="settings" aria-labelledby="b-title">
+  <div class="sheet-scroll pad">
+    <div class="row-head"><h2 id="b-title" tabindex="-1">Your list</h2><button class="icon-btn" data-close type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <p class="hint">Your books live only on this phone. Save them to a file in iCloud Drive, and you can bring everything back if the app is removed or you change phones.</p>
+    <p class="b-last" id="b-last"></p>
+    <button class="btn primary" id="b-save" type="button">Save my list</button>
+    <label class="btn soft file-btn">Restore or import a list<input type="file" id="b-restore" accept=".json,.csv,application/json,text/csv"></label>
+    <div class="menu-list" id="b-more"></div>
+  </div>
+</dialog>
+
+<!-- Recently deleted -->
+<dialog class="sheet" id="trash" aria-labelledby="t-title">
+  <div class="sheet-scroll pad">
+    <div class="row-head"><h2 id="t-title" tabindex="-1">Recently deleted</h2><button class="icon-btn" data-close type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <p class="hint">Books stay here for 30 days, then they’re gone for good.</p>
+    <ul class="rows" id="t-list"></ul>
+    <button class="btn soft danger" id="t-empty" type="button">Delete them all for good</button>
+  </div>
+</dialog>
+
+<!-- Pass the app on -->
+<dialog class="sheet small" id="pass" aria-labelledby="p-title">
+  <div class="sheet-scroll pad center">
+    <div class="row-head"><h2 id="p-title" tabindex="-1">Share this app</h2><button class="icon-btn" data-close type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <img class="qr" src="qr.png" alt="QR code that opens Sincerely Aditi" width="240" height="240">
+    <p class="hint">Ask a friend to scan this with their phone camera. They get their own empty shelf, and nobody sees your books.</p>
+    <button class="btn primary" id="p-link" type="button">Send the link</button>
+  </div>
+</dialog>
+
+<!-- How to install -->
+<dialog class="sheet" id="install" aria-labelledby="i-title">
+  <div class="sheet-scroll pad center">
+    <h2 id="i-title" tabindex="-1">Add it to your Home Screen</h2>
+    <div class="demo" id="demo"></div>
+    <p class="hint small-hint" id="i-hint">No ••• button? Open this page in Safari. On older iPhones, tap Share at the bottom instead.</p>
+    <button class="btn quiet" data-close type="button">Not now</button>
+  </div>
+</dialog>
+
+<dialog class="sheet small" id="menu" aria-labelledby="m-title">
+  <div class="sheet-scroll pad"><h2 id="m-title" tabindex="-1"></h2><div class="menu-list" id="m-items"></div><button class="btn quiet" data-close type="button">Cancel</button></div>
+</dialog>
+
+<dialog class="viewer" id="viewer" aria-label="Photo"><img alt=""><button class="icon-btn" data-close type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></dialog>
+
+<div class="toast" id="toast" role="status" popover="manual"><span id="toast-text"></span><button type="button" id="toast-undo">Undo</button></div>
 
 <script type="module" src="app.js"></script>
 </body>
